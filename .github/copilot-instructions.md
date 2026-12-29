@@ -1,0 +1,1 @@
+Read AGENTS.md from the root of this repository. Remember to apply the relevant instructions to all generated code).
