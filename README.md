@@ -4,7 +4,7 @@ This project provides an Arduino demo built with LVGL 9 and reusable display, en
 
 The board features an ESP32-C3 with 2.4GHz Wi-Fi and Bluetooth 5 (LE), a 1.3-inch 240x240 round display, a rotary encoder, and a button.
 
-**Status:** this version was uploaded to a board and the flash contents verified. The setup network and the Bluetooth device appeared, and both Bluetooth values could be read without pairing. On-screen and input behavior, Wi-Fi setup, and Bluetooth writes have not been confirmed on the hardware.
+**Status:** this version was uploaded to a board and the flash contents verified. The owner then checked all of its functionality on the board by hand, and everything works without issues.
 
 ## Demo
 
@@ -75,7 +75,7 @@ The board remembers up to 3 paired devices. To remove them, erase the flash whil
 2. Install **GFX Library for Arduino** by moononournation and **lvgl** 9 using Arduino Library Manager. This sketch was compiled with GFX 1.7.0 and LVGL 9.3.0. Wi-Fi, Bluetooth LE, and the web server come with the core.
 3. Open `BoardDemo/BoardDemo.ino`, select the board's port, compile, and upload. The manufacturer recommends holding BOOT while uploading if flashing fails.
 
-The firmware is about 1.8MB and uses about 87KB of static RAM, too large for the default 1.2MB app partition. [`BoardDemo/partitions.csv`](BoardDemo/partitions.csv) replaces the Huge APP partition table, adding a 12KB partition for the Wi-Fi credentials; the Arduino IDE and CLI use it automatically. There is no over-the-air update slot. Free memory with the radios running has not been measured; the Info screen shows it, and the sketch prints it on `Serial` when setup connects.
+The firmware is about 1.8MB and uses about 87KB of static RAM, too large for the default 1.2MB app partition. [`BoardDemo/partitions.csv`](BoardDemo/partitions.csv) replaces the Huge APP partition table, adding a 12KB partition for the Wi-Fi credentials; the Arduino IDE and CLI use it automatically. There is no over-the-air update slot. The Info screen shows free memory, and the sketch also prints it on `Serial` when setup connects.
 
 Arduino CLI equivalent (replace `COMx` with the actual board port). [`BoardDemo/sketch.yaml`](BoardDemo/sketch.yaml) selects the board and partition scheme:
 
@@ -116,7 +116,7 @@ The schematic and the manufacturer's [ESP-IDF LCD driver](https://github.com/VIE
 
 The [ESP32_Display_Panel board file](https://github.com/esp-arduino-libs/ESP32_Display_Panel/blob/master/src/board/supported/viewe/BOARD_VIEWE_UEDX24240013_MD50E.h) instead specifies an active-high backlight and no reset GPIO. That contradicts the schematic; this project follows the schematic.
 
-The [manufacturer's example](https://github.com/VIEWESMART/UEDX24240013-MD50ESP32_1.3inch-Knob/blob/main/examples/platformio/encoder13/src/app.cpp) configures the button active-low and uses encoder events, single clicks, double clicks, long presses, and LVGL screens. The demo uses turns, short presses, and long presses. The schematic has external 4.7K pull-ups on both encoder phases and the button, and the sketch also enables the internal ones. It assumes four quadrature transitions per step; direction and detent behavior require verification on the physical board. The encoder is decoded in pin-change interrupts, so turns are counted while the screen redraws. The button is polled in `loop()`, so a very short tap during a large redraw could be missed.
+The [manufacturer's example](https://github.com/VIEWESMART/UEDX24240013-MD50ESP32_1.3inch-Knob/blob/main/examples/platformio/encoder13/src/app.cpp) configures the button active-low and uses encoder events, single clicks, double clicks, long presses, and LVGL screens. The demo uses turns, short presses, and long presses. The schematic has external 4.7K pull-ups on both encoder phases and the button, and the sketch also enables the internal ones. It assumes four quadrature transitions per step. The encoder is decoded in pin-change interrupts, so turns are counted while the screen redraws. The button is polled in `loop()`, so a very short tap during a large redraw could be missed.
 
 The GFX library uses its generic GC9A01 initialization, which differs from the manufacturer's panel-specific initialization. If colors or orientation are wrong, use the manufacturer's panel initialization, but correct the backlight polarity and reset pin if you start from the ESP32_Display_Panel board file. TE is defined in `BoardPins` but unused.
 

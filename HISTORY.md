@@ -21,3 +21,4 @@
 - Added a list of the networks the knob can see to the setup page, and limited the page to devices on the setup network.
 - Uploaded the Wi-Fi setup build to the board (upload verified). The setup network and Bluetooth device appeared, and the Bluetooth values could be read.
 - Committed and pushed the Wi-Fi and Bluetooth work to GitHub.
+- The owner checked all functionality on the board by hand; everything works without issues.
