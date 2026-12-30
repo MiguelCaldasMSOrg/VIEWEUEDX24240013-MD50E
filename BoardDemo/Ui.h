@@ -1,14 +1,16 @@
 #pragma once
 
+#include <stdio.h>
 #include <string.h>
 #include <lvgl.h>
 
-// LVGL screens for the round display. Value, brightness and timer share the gauge screen.
+// LVGL screens for the round display. Value, brightness and timer share the gauge screen; menus share the menu screen; status screens share a text panel.
 class Ui {
 public:
-  static constexpr int menuItemCount = 4;
+  static constexpr int maxMenuItems = 6;
   static constexpr uint32_t white = 0xffffff;
   static constexpr uint32_t gray = 0x8a93a0;
+  static constexpr uint32_t dim = 0x464d58;
   static constexpr uint32_t track = 0x262c36;
   static constexpr uint32_t cyan = 0x00c8ff;
   static constexpr uint32_t amber = 0xffb030;
@@ -16,8 +18,6 @@ public:
   static constexpr uint32_t red = 0xff4040;
 
   void begin() {
-    static const char *const menuNames[menuItemCount] = {"Value", "Brightness", "Timer", "Info"};
-
     gaugeScreen_ = createScreen();
     arc_ = lv_arc_create(gaugeScreen_);
     lv_obj_set_size(arc_, 224, 224);
@@ -35,22 +35,35 @@ public:
     hint_ = createLabel(gaugeScreen_, "", &lv_font_montserrat_14, gray, 82);
 
     menuScreen_ = createScreen();
-    createLabel(menuScreen_, "MENU", &lv_font_montserrat_14, gray, -88);
-    for (int i = 0; i < menuItemCount; i++) {
-      lv_obj_t *item = createLabel(menuScreen_, menuNames[i], &lv_font_montserrat_20, white, -50 + i * 36);
+    menuTitle_ = createLabel(menuScreen_, "", &lv_font_montserrat_14, gray, -98);
+    for (int i = 0; i < maxMenuItems; i++) {
+      lv_obj_t *item = createLabel(menuScreen_, "", &lv_font_montserrat_20, white, 0);
       lv_obj_set_width(item, 150);
-      lv_obj_set_style_pad_ver(item, 4, 0);
+      lv_obj_set_style_pad_ver(item, 3, 0);
       lv_obj_set_style_radius(item, LV_RADIUS_CIRCLE, 0);
       lv_obj_set_style_bg_color(item, lv_color_hex(cyan), LV_STATE_CHECKED);
       lv_obj_set_style_bg_opa(item, LV_OPA_COVER, LV_STATE_CHECKED);
       lv_obj_set_style_text_color(item, lv_color_black(), LV_STATE_CHECKED);
+      lv_obj_set_style_text_color(item, lv_color_hex(dim), LV_STATE_DISABLED);
       menuItems_[i] = item;
     }
+    menuHint_ = createLabel(menuScreen_, "", &lv_font_montserrat_14, gray, 92);
 
-    infoScreen_ = createScreen();
-    createLabel(infoScreen_, "DEVICE", &lv_font_montserrat_14, gray, -82);
-    info_ = createLabel(infoScreen_, "", &lv_font_montserrat_20, white, -2);
-    createLabel(infoScreen_, "HOLD: MENU", &lv_font_montserrat_14, gray, 86);
+    panelScreen_ = createScreen();
+    panelTitle_ = createLabel(panelScreen_, "", &lv_font_montserrat_14, gray, -82);
+    panelText_ = createLabel(panelScreen_, "", &lv_font_montserrat_20, white, -2);
+    lv_obj_set_width(panelText_, 210);
+    panelHint_ = createLabel(panelScreen_, "", &lv_font_montserrat_14, gray, 86);
+
+    // On the top layer, so that it covers whichever screen is shown.
+    pairing_ = createLabel(lv_layer_top(), "", &lv_font_montserrat_20, white, 0);
+    lv_obj_set_style_bg_color(pairing_, lv_color_hex(track), 0);
+    lv_obj_set_style_bg_opa(pairing_, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(pairing_, lv_color_hex(cyan), 0);
+    lv_obj_set_style_border_width(pairing_, 2, 0);
+    lv_obj_set_style_radius(pairing_, 16, 0);
+    lv_obj_set_style_pad_all(pairing_, 16, 0);
+    lv_obj_add_flag(pairing_, LV_OBJ_FLAG_HIDDEN);
   }
 
   void showGauge(const char *caption, uint32_t color, const char *hint) {
@@ -67,23 +80,62 @@ public:
     setText(number_, text);
   }
 
-  void showMenu(int selected) {
-    for (int i = 0; i < menuItemCount; i++) {
-      if (i == selected) {
-        lv_obj_add_state(menuItems_[i], LV_STATE_CHECKED);
-      } else {
-        lv_obj_remove_state(menuItems_[i], LV_STATE_CHECKED);
+  // Entries whose bit is set in disabled are dimmed. Unchanged entries are not redrawn, so callers can refresh the menu often.
+  void showMenu(const char *title, const char *const *names, int count, int selected, uint32_t disabled, const char *hint) {
+    setText(menuTitle_, title);
+    setText(menuHint_, hint);
+    if (count != menuCount_) {
+      menuCount_ = count;
+      for (int i = 0; i < maxMenuItems; i++) {
+        if (i < count) {
+          lv_obj_remove_flag(menuItems_[i], LV_OBJ_FLAG_HIDDEN);
+          lv_obj_align(menuItems_[i], LV_ALIGN_CENTER, 0, 9 - (count - 1) * 15 + i * 30);
+        } else {
+          lv_obj_add_flag(menuItems_[i], LV_OBJ_FLAG_HIDDEN);
+        }
       }
+    }
+    for (int i = 0; i < count; i++) {
+      setText(menuItems_[i], names[i]);
+      setState(menuItems_[i], LV_STATE_CHECKED, i == selected);
+      setState(menuItems_[i], LV_STATE_DISABLED, (disabled & (1u << i)) != 0);
     }
     load(menuScreen_);
   }
 
-  void showInfo(const char *text) {
-    setText(info_, text);
-    load(infoScreen_);
+  void showPanel(const char *title, const char *text, const char *hint, const lv_font_t *font = &lv_font_montserrat_20) {
+    setText(panelTitle_, title);
+    lv_obj_set_style_text_font(panelText_, font, 0);
+    setText(panelText_, text);
+    setText(panelHint_, hint);
+    load(panelScreen_);
+  }
+
+  // Shows the Bluetooth pairing code over the current screen, or hides it when passkey is negative.
+  void showPairing(int32_t passkey) {
+    if (passkey == shownPasskey_) {
+      return;
+    }
+    shownPasskey_ = passkey;
+    if (passkey < 0) {
+      lv_obj_add_flag(pairing_, LV_OBJ_FLAG_HIDDEN);
+      return;
+    }
+    char text[32] = "";
+    snprintf(text, sizeof(text), "PAIRING CODE\n%06ld", static_cast<long>(passkey));
+    setText(pairing_, text);
+    lv_obj_remove_flag(pairing_, LV_OBJ_FLAG_HIDDEN);
   }
 
 private:
+  static void setState(lv_obj_t *item, lv_state_t state, bool on) {
+    if (on) {
+      lv_obj_add_state(item, state);
+    } else {
+      lv_obj_remove_state(item, state);
+    }
+  }
+
   static lv_obj_t *createScreen() {
     lv_obj_t *screen = lv_obj_create(nullptr);
     lv_obj_set_style_bg_color(screen, lv_color_black(), 0);
@@ -120,7 +172,14 @@ private:
   lv_obj_t *caption_ = nullptr;
   lv_obj_t *hint_ = nullptr;
   lv_obj_t *menuScreen_ = nullptr;
-  lv_obj_t *menuItems_[menuItemCount] = {};
-  lv_obj_t *infoScreen_ = nullptr;
-  lv_obj_t *info_ = nullptr;
+  lv_obj_t *menuTitle_ = nullptr;
+  lv_obj_t *menuItems_[maxMenuItems] = {};
+  lv_obj_t *menuHint_ = nullptr;
+  int menuCount_ = 0;
+  lv_obj_t *panelScreen_ = nullptr;
+  lv_obj_t *panelTitle_ = nullptr;
+  lv_obj_t *panelText_ = nullptr;
+  lv_obj_t *panelHint_ = nullptr;
+  lv_obj_t *pairing_ = nullptr;
+  int32_t shownPasskey_ = -1;
 };

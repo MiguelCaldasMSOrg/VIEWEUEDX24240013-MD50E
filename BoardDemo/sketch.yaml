@@ -1,0 +1,2 @@
+# Wi-Fi and Bluetooth do not fit the default 1.2MB app partition, so use the 3MB Huge APP scheme. partitions.csv in this folder replaces its partition table.
+default_fqbn: esp32:esp32:esp32c3:PartitionScheme=huge_app

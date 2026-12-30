@@ -3,6 +3,7 @@
 
 import argparse
 import concurrent.futures
+import os
 import pathlib
 import subprocess
 import sys
@@ -46,12 +47,13 @@ def compile_lvgl(lvgl, build):
     return library
 
 
-def run_test(build, name, arguments):
+def run_test(build, name, arguments, scenarios=((),)):
     program = build / (name + ".exe")
     subprocess.run(["g++", *WARNINGS, str(TESTS / (name + ".cpp")), *arguments, "-o", str(program)], check=True)
-    # A failed LVGL assertion loops forever, so limit the run time.
-    subprocess.run([str(program)], check=True, timeout=60)
-    print(f"PASS {name}", flush=True)
+    for scenario in scenarios:
+        # A failed LVGL assertion loops forever, so limit the run time. A UTC zone gives a short, predictable zone name.
+        subprocess.run([str(program), *scenario], check=True, timeout=60, env={**os.environ, "TZ": "UTC0"})
+        print("PASS", name, *scenario, flush=True)
 
 
 def main():
@@ -64,7 +66,9 @@ def main():
     build.mkdir(parents=True, exist_ok=True)
     run_test(build, "inputs_test", [])
     library = compile_lvgl(lvgl, build)
-    run_test(build, "demo_test", [f"@{OPTIONS}", "-I", str(TESTS / "stubs"), "-isystem", str(lvgl / "src"), str(library)])
+    arguments = [f"@{OPTIONS}", "-I", str(TESTS / "stubs"), "-isystem", str(lvgl / "src"), str(library)]
+    # Once as a board without saved Wi-Fi credentials and once with them.
+    run_test(build, "demo_test", arguments, scenarios=((), ("saved",)))
 
 
 if __name__ == "__main__":

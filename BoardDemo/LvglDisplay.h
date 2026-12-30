@@ -4,7 +4,7 @@
 #include <Arduino_GFX_Library.h>
 #include <lvgl.h>
 
-// Connects LVGL 9 to an Arduino_GFX display. The ESP32-C3 has no PSRAM, so LVGL renders one tenth of the screen at a time.
+// Connects LVGL 9 to an Arduino_GFX display. To save RAM, LVGL renders one tenth of the screen at a time.
 namespace LvglDisplay {
   constexpr int width = 240;
   constexpr int height = 240;
